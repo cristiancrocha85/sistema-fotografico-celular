@@ -1,0 +1,18 @@
+# Versão do app do celular. O buildozer.spec lê este número (version.regex),
+# então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
+__version__ = "1.0.1"
+
+NOVIDADES = {
+    "1.0.1": [
+        "Funciona com app do Dropbox do tipo \"App folder\" (o PC acha a pasta sozinho)",
+    ],
+    "1.0.0": [
+        "Primeira versão: Início, Agenda, Clientes, Plataformas, Dias livres e Ajustes",
+        "Cadastrar trabalho e cliente pelo celular (o PC aplica ao abrir)",
+        "Remarcar, aguardar nova data, cancelar e 'não compareci'",
+        "Saldo das plataformas: liberado, bloqueado e total",
+        "WhatsApp, ligar e mapa direto do trabalho e do cliente",
+        "Funciona sem internet: os pedidos ficam na fila e vão depois",
+        "Tema claro, escuro e automático",
+    ],
+}

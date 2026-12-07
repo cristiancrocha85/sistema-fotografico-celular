@@ -125,7 +125,7 @@ class Botao(ButtonBehavior, BoxLayout):
             self.add_widget(Widget())
             self.add_widget(Icone(icone, cor_texto, tam_icone, pos_hint={"center_y": 0.5}))
         if texto:
-            lb = Label(text=texto, color=cor_texto, font_name=FONTE, bold=negrito,
+            lb = Label(text=texto, color=cor_texto, font_name=FONTE, bold=negrito, markup=True,
                        font_size=sp(tam_texto), halign="center", valign="middle")
             if icone:
                 lb.size_hint_x = None

@@ -535,7 +535,7 @@ class TelaAgenda(Screen):
                 self.app.abrir_trabalho(lista[0])
             else:
                 self.app.perguntar(f"{data_br(dia)}", "Qual trabalho?",
-                                   [(f"{tr.get('horario')} · {tr.get('evento')}",
+                                   [(f"{tr.get('horario')} · {esc(tr.get('evento'))}",
                                      (lambda x=tr: self.app.abrir_trabalho(x)), "normal") for tr in lista]
                                    + [("Novo trabalho neste dia", lambda: self.app.novo_trabalho(dia), "principal"),
                                       ("Fechar", None, "normal")])
@@ -841,12 +841,10 @@ class TelaNovo(Screen):
             if not nomes:
                 a.add_widget(rotulo("O PC ainda não mandou as plataformas.", 12, t["fraco"]))
             return
-        self.busca = Campo(t, hint_text="Digite o nome do cliente")
-        self.busca.bind(text=lambda *_: self._sugerir())
-        a.add_widget(self.busca)
-        self.sugestoes = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
-        self.sugestoes.bind(minimum_height=self.sugestoes.setter("height"))
-        a.add_widget(self.sugestoes)
+        # Lista suspensa com os clientes cadastrados (toque para abrir; dá para procurar dentro)
+        self.btn_cliente = Botao(" ", ao_tocar=self._abrir_lista_clientes, cor_fundo=t["card"],
+                                 cor_texto=t["fraco"], borda=t["borda"], altura=48, tam_texto=15, negrito=False)
+        a.add_widget(self.btn_cliente)
         a.add_widget(Botao("+ Cliente não encontrado? Cadastrar novo", ao_tocar=lambda: self.app.ir("cliente_novo"),
                            cor_fundo=(0, 0, 0, 0), cor_texto=t["verde_txt"], altura=36, tam_texto=13))
         self.prazo = Campo(t, hint_text=f"Prazo de entrega em dias (vazio = {v['prazo_entrega_padrao']})",
@@ -855,28 +853,70 @@ class TelaNovo(Screen):
         self._montar_cliente()
 
     def _montar_cliente(self):
-        if getattr(self, "particular", False) and self.cliente:
-            self.busca.text = self.cliente.get("nome", "")
-            self._sugerir()
-
-    def _sugerir(self):
+        """Mostra no botão o cliente escolhido (ou o convite para escolher)."""
+        if not getattr(self, "particular", False):
+            return
         t = self.app.tema
-        s = self.sugestoes
-        s.clear_widgets()
-        texto = self.busca.text.strip()
-        if self.cliente and texto == self.cliente.get("nome"):
-            s.add_widget(rotulo(f"Cliente: [b]{esc(texto)}[/b]", 13, t["ok"]))
-            return
-        self.cliente = None
-        if len(texto) < 2:
-            return
-        for cl in dados.buscar_clientes(self.app.visao, texto)[:5]:
-            s.add_widget(Botao(esc(cl.get("nome")), ao_tocar=lambda x=cl: self._escolher(x), cor_fundo=t["card2"],
-                               cor_texto=t["texto"], borda=t["borda"], altura=40, tam_texto=14, negrito=False))
+        if self.cliente:
+            texto, cor = f"{esc(self.cliente.get('nome'))}   ▾", t["texto"]
+        else:
+            n = len(self.app.visao["clientes"])
+            texto = f"Selecione o cliente ({n})   ▾" if n else "Nenhum cliente: cadastre um novo   ▾"
+            cor = t["fraco"]
+        self.btn_cliente.rotulo.text = texto
+        self.btn_cliente.rotulo.color = cor
+
+    def _abrir_lista_clientes(self):
+        t = self.app.tema
+        janela = ModalView(size_hint=(0.94, 0.86), auto_dismiss=True, background_color=(0, 0, 0, 0),
+                           overlay_color=(0, 0, 0, 0.6))
+        caixa = Caixa(t["card"], 18, padding=dp(14), spacing=dp(8), size_hint_y=1)
+        caixa.add_widget(rotulo("Cliente", 17, t["texto"], negrito=True))
+        busca = Campo(t, hint_text="Procurar por nome, telefone ou CPF")
+        caixa.add_widget(busca)
+        rol = ScrollView(do_scroll_x=False, bar_width=dp(3))
+        lista = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(6))
+        lista.bind(minimum_height=lista.setter("height"))
+        rol.add_widget(lista)
+        caixa.add_widget(rol)
+
+        def escolher(cl):
+            janela.dismiss()
+            self._escolher(cl)
+
+        def novo():
+            janela.dismiss()
+            self.app.ir("cliente_novo")
+
+        def preencher(*_):
+            lista.clear_widgets()
+            achados = dados.buscar_clientes(self.app.visao, busca.text)
+            if not achados:
+                lista.add_widget(rotulo("Nenhum cliente encontrado.", 13, t["fraco"]))
+            for cl in achados[:300]:
+                escolhido = self.cliente is not None and cl.get("id") == self.cliente.get("id") \
+                    and cl.get("nome") == self.cliente.get("nome")
+                nome = esc(cl.get("nome"))
+                if cl.get("pendente"):
+                    nome += f"  [size=11sp][color={t.h('pendente')}](aguardando o PC)[/color][/size]"
+                lista.add_widget(Botao(nome, ao_tocar=lambda x=cl: escolher(x),
+                                       cor_fundo=t["verde_claro"] if escolhido else t["card2"],
+                                       cor_texto=t["verde_txt"] if escolhido else t["texto"],
+                                       borda=t["destaque_borda"] if escolhido else t["borda"],
+                                       altura=46, tam_texto=15, negrito=escolhido))
+
+        busca.bind(text=preencher)
+        preencher()
+        caixa.add_widget(Botao("+ Cadastrar cliente novo", ao_tocar=novo, cor_fundo=t["verde"],
+                               cor_texto=t["sobre_verde"], altura=46, tam_texto=14))
+        caixa.add_widget(Botao("Fechar", ao_tocar=janela.dismiss, cor_fundo=t["card2"], cor_texto=t["texto"],
+                               borda=t["borda"], altura=42, tam_texto=14))
+        janela.add_widget(caixa)
+        janela.open()
 
     def _escolher(self, cl):
         self.cliente = cl
-        self.busca.text = cl.get("nome", "")
+        self._montar_cliente()
 
     def escolher_cliente_novo(self, cl):
         """Volta do cadastro de cliente já com ele escolhido."""

@@ -1,8 +1,11 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 
 NOVIDADES = {
+    "1.0.4": [
+        "Novo trabalho particular: lista suspensa com os clientes cadastrados (com busca)",
+    ],
     "1.0.3": [
         "Dropbox: app próprio do Sistema Fotográfico (conecte de novo nos Ajustes)",
     ],

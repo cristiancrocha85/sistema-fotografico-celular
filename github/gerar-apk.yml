@@ -107,10 +107,14 @@ jobs:
       - name: Nome curto do APK
         working-directory: celular/bin
         run: |
-          mv *.apk app-sistema-fotografico-${{ matrix.variante }}.apk
+          mv *.apk gerado.apk
+          # Assina de novo com a chave fixa (o Gradle usa uma chave de depuração própria)
+          APKSIGNER=$(ls -d ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
+          $APKSIGNER sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out app-sistema-fotografico-${{ matrix.variante }}.apk gerado.apk
+          rm -f gerado.apk *.idsig
           ls -l
           # confere que saiu com a chave fixa (BD:EC:05:26...)
-          APKSIGNER=$(ls -d ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
           $APKSIGNER verify --print-certs app-sistema-fotografico-${{ matrix.variante }}.apk | tee certificado.txt
           grep -qi "bdec0526fee214d71fe53c746c835f70f944269d0665f3ef466cede9eabf3ffc" certificado.txt \
             || { echo "::error::O APK não saiu com a chave fixa"; exit 1; }

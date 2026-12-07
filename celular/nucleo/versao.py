@@ -1,8 +1,11 @@
 # Versão do app do celular. O buildozer.spec lê este número (version.regex),
 # então o APK e o que aparece no app são sempre iguais. Suba a cada mudança.
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 NOVIDADES = {
+    "1.0.2": [
+        "Correção na geração do APK (versão das ferramentas do Android fixada)",
+    ],
     "1.0.1": [
         "Funciona com app do Dropbox do tipo \"App folder\" (o PC acha a pasta sozinho)",
     ],

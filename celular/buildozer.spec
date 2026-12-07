@@ -30,6 +30,9 @@ android.accept_sdk_license = True
 
 # Versões travadas (as mesmas do Controle Financeiro; as mais novas quebram o APK)
 android.ndk = 25b
+# Build-tools fixo: sem isso o buildozer tenta a versão mais nova (38.0.0rc1), que não existe
+# para download, e falha com "Aidl not found"
+android.build_tools_version = 34.0.0
 p4a.branch = v2024.01.21
 
 [buildozer]

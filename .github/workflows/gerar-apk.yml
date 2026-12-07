@@ -61,7 +61,22 @@ jobs:
       - name: Gerar APK
         working-directory: celular
         run: |
-          yes | buildozer android debug > build.log 2>&1 || { echo "===== ULTIMAS LINHAS ====="; tail -n 150 build.log; exit 1; }
+          set +e
+          yes | buildozer android debug > build.log 2>&1
+          status=$?
+          # O buildozer tenta instalar o build-tools mais novo da lista (hoje 38.0.0rc1), que não
+          # existe para download, e para com "Aidl not found". Instala o 34.0.0 e tenta de novo.
+          if [ $status -ne 0 ] && grep -q "Aidl not found" build.log; then
+            SDK=$HOME/.buildozer/android/platform/android-sdk
+            SDKM=$(ls $SDK/tools/bin/sdkmanager $SDK/cmdline-tools/latest/bin/sdkmanager 2>/dev/null | head -1)
+            echo "Instalando build-tools 34.0.0 com $SDKM"
+            yes | $SDKM --sdk_root=$SDK "build-tools;34.0.0" > sdk.log 2>&1
+            tail -n 5 sdk.log
+            ls $SDK/build-tools
+            yes | buildozer android debug > build.log 2>&1
+            status=$?
+          fi
+          if [ $status -ne 0 ]; then echo "===== ULTIMAS LINHAS ====="; tail -n 150 build.log; exit 1; fi
           tail -n 20 build.log
 
       - uses: actions/upload-artifact@v6

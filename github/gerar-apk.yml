@@ -150,6 +150,11 @@ jobs:
           import sys
           ns = {}
           exec(open("celular/nucleo/versao.py", encoding="utf-8").read(), ns)
+          print("Baixe só UM arquivo:")
+          print("")
+          print("* **app-sistema-fotografico-teste.apk**: versão de TESTE (ícone com a faixa TESTE, Dropbox, conversa com o `python main.py`)")
+          print("* **app-sistema-fotografico-oficial.apk**: versão OFICIAL (OneDrive, conversa com o sistema instalado)")
+          print("")
           print("Novidades:")
           for n in ns["NOVIDADES"].get(sys.argv[1], []):
               print(f"- {n}")

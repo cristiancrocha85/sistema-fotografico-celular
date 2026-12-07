@@ -29,17 +29,29 @@ Ele troca os dados ao abrir, ao fechar e no botão **Atualizar agora**.
 
 ## Gerar os APKs (GitHub)
 
-1. Crie um repositório no GitHub (ex.: `sistema-fotografico-celular`) e envie **esta pasta**
-   (`app_celular`), com a pasta `.github` (se o Windows não mostrar, o workflow também está
-   em `github/gerar-apk.yml`: crie no GitHub o arquivo `.github/workflows/gerar-apk.yml` com o
-   mesmo conteúdo).
-2. A cada envio que mexe em `celular/` o GitHub gera os dois APKs. Para gerar sem mudar nada:
-   aba **Actions** → **Gerar APK do celular** → **Run workflow**.
-3. No fim (20–30 min na primeira vez) baixe os artefatos **app-sistema-fotografico-teste** e
-   **app-sistema-fotografico-oficial** (cada um é um .zip com o APK).
-4. Passe o APK para o celular e instale (o Android pede para permitir "fontes desconhecidas").
+A cada envio que mexe em `celular/` o GitHub gera os dois APKs e publica uma **Release**
+(`vX.Y.Z`, o número de `celular/nucleo/versao.py`) com os dois arquivos. Para gerar sem mudar
+nada: aba **Actions** → **Gerar APK do celular** → **Run workflow**.
 
-Versão nova do app: troque o número em `celular/nucleo/versao.py` (e as novidades).
+Baixar: aba **Releases** (lado direito da página do repositório) → `app-sistema-fotografico-teste.apk`
+ou `app-sistema-fotografico-oficial.apk`.
+
+### Chave de assinatura (obrigatória)
+
+Os APKs são assinados sempre com a mesma chave, senão o Android não deixa instalar a versão
+nova por cima (teria que desinstalar e perder os dados do app). A chave fica num segredo do GitHub:
+**Settings → Secrets and variables → Actions → New repository secret**, nome `CHAVE_APP_BASE64`,
+valor = o conteúdo do arquivo `CHAVE_APP_BASE64.txt` (guardado no PC, fora do GitHub).
+**Não perca esse arquivo**: sem ele, uma versão nova não instala por cima da antiga.
+
+### Atualização do app
+
+Ao abrir (no máximo a cada 6 horas) o app confere a última Release. Se tiver versão nova, a tela
+inicial mostra **Versão X disponível → Atualizar**: o celular baixa o APK e o Android pergunta
+**Instalar**. Também dá para procurar em **Ajustes → Atualização do app**.
+
+Versão nova do app: troque o número em `celular/nucleo/versao.py` (e as novidades, que aparecem
+no aviso do celular).
 
 ## Pastas
 

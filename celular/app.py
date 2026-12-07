@@ -83,6 +83,7 @@ class SistemaFotograficoApp(App):
         Window.bind(on_keyboard=self._tecla)
         self._montar_telas("inicio")
         Clock.schedule_once(lambda dt: self.sincronizar(), 0.6)
+        Clock.schedule_once(lambda dt: self.verificar_atualizacao(), 3)
 
     def _montar_telas(self, abrir):
         self.tema = Tema(self.config_app.tema)
@@ -308,6 +309,57 @@ class SistemaFotograficoApp(App):
 
     def on_resume(self):
         Clock.schedule_once(lambda dt: self.sincronizar(), 0.3)
+        Clock.schedule_once(lambda dt: self.verificar_atualizacao(), 2)
+
+    # -- atualização do app (Releases do GitHub) ---------------------------------------
+    def nova_versao(self):
+        """Versão mais nova já encontrada (fica guardada até instalar)."""
+        from nucleo.atualizacao import versao_tupla
+        from nucleo.versao import __version__
+        info = self.config_app.dados.get("nova_versao")
+        if info and versao_tupla(info.get("versao")) > versao_tupla(__version__):
+            return info
+        return None
+
+    def verificar_atualizacao(self, manual=False):
+        from nucleo import atualizacao
+        if not manual and not atualizacao.precisa_verificar(self.config_app.dados):
+            return
+
+        def tarefa():
+            from nucleo.http import Sessao
+            from nucleo.versao import __version__
+            try:
+                info = atualizacao.verificar(Sessao(), __version__)
+                erro = ""
+            except Exception as e:
+                info, erro = None, f"Não deu para conferir agora ({e.__class__.__name__})"
+            self._fim_atualizacao(info, erro, manual)
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    @mainthread
+    def _fim_atualizacao(self, info, erro, manual):
+        import time
+        if not erro:
+            self.config_app.dados["atualizacao_verificada"] = time.time()
+            self.config_app.dados["nova_versao"] = info
+            try:
+                self.config_app.salvar()
+            except OSError:
+                pass
+        if manual:
+            self.mensagem(erro or (f"Versão {info['versao']} disponível!" if info else "O app já está atualizado"), 3)
+        self.atualizar_telas()
+
+    def atualizar_app(self):
+        """Baixa o APK novo: o Android abre o download e pergunta se quer instalar."""
+        info = self.nova_versao()
+        if not info:
+            self.mensagem("O app já está atualizado")
+            return
+        self.mensagem("Baixando… quando terminar, toque no aviso do download e em Instalar", 6)
+        self.abrir_link(info["url"])
 
 
 def tela_de_erro(texto_erro, pasta=None):

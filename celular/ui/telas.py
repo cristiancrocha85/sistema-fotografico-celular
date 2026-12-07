@@ -269,6 +269,16 @@ class TelaInicio(Screen):
                                    pos_hint={"center_y": 0.5}))
         c.add_widget(topo)
 
+        nova = app.nova_versao()
+        if nova:
+            faixa = Caixa(t["verde_claro"], 16, borda=t["destaque_borda"], padding=dp(14), spacing=dp(6))
+            faixa.add_widget(rotulo(f"Versão {esc(nova['versao'])} disponível", 15, t["verde_txt"], negrito=True))
+            for n in nova.get("notas") or []:
+                faixa.add_widget(rotulo(f"•  {esc(n)}", 12, t["texto"]))
+            faixa.add_widget(Botao("Atualizar", ao_tocar=app.atualizar_app, cor_fundo=t["verde"],
+                                   cor_texto=t["sobre_verde"], altura=44, tam_texto=14))
+            c.add_widget(faixa)
+
         aviso = app.aviso_conexao()
         if aviso:
             a = cartao(t)
@@ -1395,6 +1405,19 @@ class TelaConfig(Screen):
         sec2.add_widget(temas)
         sec2.add_widget(rotulo("Automático segue o tema do celular.", 12, t["fraco"]))
         c.add_widget(sec2)
+
+        c.add_widget(rotulo_secao("Atualização do app", t))
+        sec_at = cartao(t, spacing=dp(8))
+        nova = app.nova_versao()
+        sec_at.add_widget(rotulo(f"Instalada: [b]{__version__}[/b]" + (f"   ·   disponível: [b]{esc(nova['versao'])}[/b]"
+                                                                        if nova else "   ·   em dia"),
+                                 14, t["pendente"] if nova else t["texto"]))
+        if nova:
+            sec_at.add_widget(Botao("Atualizar agora", ao_tocar=app.atualizar_app, cor_fundo=t["verde"],
+                                    cor_texto=t["sobre_verde"], altura=46))
+        sec_at.add_widget(Botao("Procurar atualização", ao_tocar=lambda: app.verificar_atualizacao(manual=True),
+                                cor_fundo=t["card2"], cor_texto=t["texto"], borda=t["borda"], altura=44))
+        c.add_widget(sec_at)
 
         nov = NOVIDADES.get(__version__)
         if nov:

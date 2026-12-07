@@ -4,6 +4,13 @@ name: Gerar APK do celular
 #   app-sistema-fotografico-teste.apk   -> "Sistema Fotográfico Teste" (Dropbox, pasta Sistema Fotografico/celular_teste)
 #   app-sistema-fotografico-oficial.apk -> "Sistema Fotográfico"       (OneDrive, pasta Sistema Fotografico/celular)
 # Os dois podem ficar instalados juntos no celular (pacotes diferentes).
+#
+# Assinatura FIXA: os APKs são assinados com a chave guardada no segredo CHAVE_APP_BASE64
+# (Settings → Secrets and variables → Actions). Assim cada versão nova instala por cima da
+# anterior. Sem o segredo a geração para (senão sairia um APK que não atualiza o instalado).
+#
+# No fim, cria a Release "vX.Y.Z" (número de celular/nucleo/versao.py) com os dois APKs:
+# é de lá que o app confere e baixa as atualizações.
 
 on:
   workflow_dispatch:        # botão "Run workflow" na aba Actions
@@ -58,6 +65,18 @@ jobs:
           key: buildozer-${{ matrix.variante }}-${{ hashFiles('celular/buildozer.spec') }}
           restore-keys: buildozer-${{ matrix.variante }}-
 
+      - name: Chave de assinatura fixa
+        env:
+          CHAVE: ${{ secrets.CHAVE_APP_BASE64 }}
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "::error::Falta o segredo CHAVE_APP_BASE64 (Settings > Secrets and variables > Actions). Veja o README."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$CHAVE" | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "fingerprint"
+
       - name: Gerar APK
         working-directory: celular
         run: |
@@ -90,8 +109,51 @@ jobs:
         run: |
           mv *.apk app-sistema-fotografico-${{ matrix.variante }}.apk
           ls -l
+          # confere que saiu com a chave fixa (BD:EC:05:26...)
+          APKSIGNER=$(ls -d ~/.buildozer/android/platform/android-sdk/build-tools/*/apksigner | tail -1)
+          $APKSIGNER verify --print-certs app-sistema-fotografico-${{ matrix.variante }}.apk | tee certificado.txt
+          grep -qi "bdec0526fee214d71fe53c746c835f70f944269d0665f3ef466cede9eabf3ffc" certificado.txt \
+            || { echo "::error::O APK não saiu com a chave fixa"; exit 1; }
 
       - uses: actions/upload-artifact@v6
         with:
           name: app-sistema-fotografico-${{ matrix.variante }}
           path: celular/bin/app-sistema-fotografico-${{ matrix.variante }}.apk
+
+  publicar:
+    # Release com os dois APKs (o app confere as atualizações aqui)
+    needs: apk
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-sistema-fotografico-*
+          path: apks
+          merge-multiple: true
+
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l apks
+          VERSAO=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' celular/nucleo/versao.py)
+          python3 - "$VERSAO" > notas.md <<'PY'
+          import sys
+          ns = {}
+          exec(open("celular/nucleo/versao.py", encoding="utf-8").read(), ns)
+          print("Novidades:")
+          for n in ns["NOVIDADES"].get(sys.argv[1], []):
+              print(f"- {n}")
+          PY
+          cat notas.md
+          if gh release view "v$VERSAO" > /dev/null 2>&1; then
+            gh release upload "v$VERSAO" apks/*.apk --clobber
+            gh release edit "v$VERSAO" --notes-file notas.md
+          else
+            gh release create "v$VERSAO" apks/*.apk --title "Versão $VERSAO" --notes-file notas.md --target "$GITHUB_SHA"
+          fi

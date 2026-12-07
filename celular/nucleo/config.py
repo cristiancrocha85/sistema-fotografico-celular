@@ -22,11 +22,11 @@ SERVICO_PADRAO = "dropbox" if TESTE else "onedrive"
 
 # ---------------------------------------------------------------------------
 # Chaves dos serviços. São públicas, não são senha.
-# São as mesmas do Ganhos App e do Controle Financeiro (o cadastro na Microsoft
-# e no Dropbox é seu). Se quiser um cadastro só do Sistema Fotográfico, troque aqui.
+# Dropbox: app próprio do Sistema Fotográfico (App Console do Dropbox).
+# OneDrive: o mesmo cadastro da Microsoft do Ganhos App e do Controle Financeiro.
 # ---------------------------------------------------------------------------
 ONEDRIVE_CLIENT_ID = "a93b8217-1a1d-476c-8055-9f0624b89dd1"
-DROPBOX_APP_KEY = "hj1iguvqo7i4v57"
+DROPBOX_APP_KEY = "6zue4qtm1w6rcns"
 
 SERVICOS = ("onedrive", "dropbox", "nenhum")
 NOMES_SERVICO = {"onedrive": "OneDrive", "dropbox": "Dropbox", "nenhum": "Nenhum"}

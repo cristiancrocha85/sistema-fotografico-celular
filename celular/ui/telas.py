@@ -5,10 +5,11 @@ Dias livres e Ajustes.
 """
 
 import threading
+import time
 import webbrowser
 from datetime import date, datetime, timedelta
 
-from kivy.clock import mainthread
+from kivy.clock import Clock, mainthread
 from kivy.core.clipboard import Clipboard
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
@@ -432,6 +433,37 @@ class TelaInicio(Screen):
 # ---------------------------------------------------------------------------
 # Agenda
 # ---------------------------------------------------------------------------
+class CalendarioDeslizavel(GridLayout):
+    """Grade do mês que troca de mês arrastando o dedo para o lado."""
+
+    def __init__(self, ao_deslizar, **kw):
+        super().__init__(**kw)
+        self.ao_deslizar = ao_deslizar
+        self.deslizou_em = 0.0
+
+    def on_touch_down(self, touch):
+        if self.collide_point(*touch.pos):
+            touch.ud["calendario_inicio"] = touch.pos
+        return super().on_touch_down(touch)
+
+    def on_touch_move(self, touch):
+        inicio = touch.ud.get("calendario_inicio")
+        if inicio and not touch.ud.get("calendario_deslizou"):
+            dx, dy = touch.x - inicio[0], touch.y - inicio[1]
+            if abs(dx) > dp(45) and abs(dx) > abs(dy) * 1.5:
+                touch.ud["calendario_deslizou"] = 1 if dx < 0 else -1      # para a esquerda = próximo mês
+                self.deslizou_em = time.time()
+        return super().on_touch_move(touch)
+
+    def on_touch_up(self, touch):
+        passo = touch.ud.pop("calendario_deslizou", None)
+        if passo:
+            touch.ud.pop("calendario_inicio", None)
+            Clock.schedule_once(lambda dt: self.ao_deslizar(passo), 0)
+            return True
+        return super().on_touch_up(touch)
+
+
 class TelaAgenda(Screen):
     def __init__(self, app, **kw):
         super().__init__(name="agenda", **kw)
@@ -450,6 +482,32 @@ class TelaAgenda(Screen):
         self.ano, self.mes = (self.ano + (m - 1) // 12, (m - 1) % 12 + 1)
         self.atualizar()
 
+    def _ir_para_mes(self, ano, mes):
+        self.ano, self.mes = ano, mes
+        self.atualizar()
+
+    def _escolher_mes(self):
+        """Lista de meses (6 para trás, 18 para frente) com quantos trabalhos cada um tem."""
+        app, t, v = self.app, self.app.tema, self.app.visao
+        hoje = v["hoje"]
+        corpo = GridLayout(cols=3, spacing=dp(6), size_hint_y=None)
+        corpo.bind(minimum_height=corpo.setter("height"))
+        janela = {}
+        for k in range(-6, 18):
+            m = hoje.month - 1 + k
+            ano, mes = hoje.year + m // 12, m % 12 + 1
+            n = sum(1 for tr in dados.do_mes(v, ano, mes) if tr.get("status") not in dados.PARADOS)
+            atual = (ano, mes) == (self.ano, self.mes)
+            texto = f"{MESES[mes - 1][:3].capitalize()} {str(ano)[2:]}" + (f"\n[size=11sp]{n} trab.[/size]" if n else "")
+            corpo.add_widget(Botao(texto, ao_tocar=lambda a=ano, mm=mes: (janela["p"].dismiss(), self._ir_para_mes(a, mm)),
+                                   cor_fundo=t["verde"] if atual else (t["card2"] if n else t["card"]),
+                                   cor_texto=t["sobre_verde"] if atual else (t["texto"] if n else t["fraco"]),
+                                   borda=None if atual else t["borda"], altura=52, tam_texto=13))
+        rol = ScrollView(do_scroll_x=False, size_hint_y=None, height=dp(330))
+        rol.add_widget(corpo)
+        janela["p"] = Pergunta(t, "Ir para o mês", None, [("Fechar", None, "normal")], conteudo=rol)
+        janela["p"].open()
+
     def _filtrar(self, f):
         self.filtro = f
         self.atualizar()
@@ -467,14 +525,22 @@ class TelaAgenda(Screen):
                              pos_hint={"center_y": 0.5}))
         c.add_widget(cab)
 
-        nav = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        nav.add_widget(Botao("‹", ao_tocar=lambda: self._mudar_mes(-1), cor_fundo=t["card"], cor_texto=t["texto"],
-                             borda=t["borda"], altura=44, tam_texto=20, size_hint_x=None, width=dp(48)))
-        nav.add_widget(rotulo_linha(f"{MESES[self.mes - 1].capitalize()} {self.ano}", 16, t["texto"], negrito=True,
-                                    alinhar="center"))
-        nav.add_widget(Botao("›", ao_tocar=lambda: self._mudar_mes(1), cor_fundo=t["card"], cor_texto=t["texto"],
-                             borda=t["borda"], altura=44, tam_texto=20, size_hint_x=None, width=dp(48)))
+        # Troca de mês: setas, arrastar o calendário para o lado, ou tocar no nome do mês
+        nav = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        anterior = BoxLayout(size_hint_x=None, width=dp(48))
+        fundo(anterior, t["card"], dp(12), t["borda"])
+        anterior.add_widget(BotaoIcone("voltar", t["texto"], ao_tocar=lambda: self._mudar_mes(-1), area=48))
+        nav.add_widget(anterior)
+        nav.add_widget(Botao(f"{MESES[self.mes - 1].capitalize()} {self.ano}  ▾", ao_tocar=self._escolher_mes,
+                             cor_fundo=t["card"], cor_texto=t["texto"], borda=t["borda"], altura=48, tam_texto=16))
+        proximo = BoxLayout(size_hint_x=None, width=dp(48))
+        fundo(proximo, t["card"], dp(12), t["borda"])
+        proximo.add_widget(BotaoIcone("avancar", t["texto"], ao_tocar=lambda: self._mudar_mes(1), area=48))
+        nav.add_widget(proximo)
         c.add_widget(nav)
+        if (self.ano, self.mes) != (hoje.year, hoje.month):
+            c.add_widget(Botao("Voltar para hoje", ao_tocar=lambda: self._ir_para_mes(hoje.year, hoje.month),
+                               cor_fundo=(0, 0, 0, 0), cor_texto=t["verde_txt"], altura=30, tam_texto=13))
 
         # Calendário
         semana = GridLayout(cols=7, size_hint_y=None, height=dp(18))
@@ -487,8 +553,9 @@ class TelaAgenda(Screen):
             if tr.get("status") not in dados.PARADOS:
                 por_dia.setdefault(tr["_data"].day, []).append(tr)
         import calendar as _cal
-        grade = GridLayout(cols=7, spacing=dp(4), size_hint_y=None)
+        grade = CalendarioDeslizavel(self._mudar_mes, cols=7, spacing=dp(4), size_hint_y=None)
         grade.bind(minimum_height=grade.setter("height"))
+        self._grade = grade
         primeiro = date(self.ano, self.mes, 1)
         for _ in range(primeiro.weekday()):
             grade.add_widget(Widget(size_hint_y=None, height=dp(40)))
@@ -540,6 +607,8 @@ class TelaAgenda(Screen):
             c.add_widget(linha_trabalho(self.app, tr, apagado=dados.realizado(tr, hoje)))
 
     def _tocar_dia(self, dia, lista):
+        if time.time() - getattr(getattr(self, "_grade", None), "deslizou_em", 0) < 0.5:
+            return                                   # foi um arrasto para trocar de mês, não um toque
         if lista:
             if len(lista) == 1:
                 self.app.abrir_trabalho(lista[0])
